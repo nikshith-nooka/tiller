@@ -31,7 +31,8 @@ function WaitFor($what, $seconds, [scriptblock]$ok) {
   }
 }
 $data = "$env:APPDATA\Tiller"
-$run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+# Not $run: inside a check that is the check itself.
+$autostart = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 $uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*"
 function Entry { Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like "Tiller*" } }
 # Only processes started from the folder under test.
@@ -141,13 +142,13 @@ try {
   Check "The uninstaller removes the program, and only that" {
     $beside = Join-Path (Split-Path $dir) "tiller-neighbour.txt"
     Set-Content $beside "not yours"
-    Set-ItemProperty $run -Name "app.tiller.desktop" -Value "test"
+    Set-ItemProperty $autostart -Name "app.tiller.desktop" -Value "test"
     # _?= makes it run in place, so that this script can wait for it.
     Run "$dir\Uninstall Tiller.exe" @("/S", "_?=$dir")
     $left = @(Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue | Where-Object Name -ne "Uninstall Tiller.exe")
     if ($left) { throw "left behind: $($left[0].FullName) and $($left.Count - 1) more" }
     if (Entry) { throw "still listed in Settings > Apps" }
-    if ((Get-ItemProperty $run).PSObject.Properties.Name -contains "app.tiller.desktop") { throw "still starts with Windows" }
+    if ((Get-ItemProperty $autostart).PSObject.Properties.Name -contains "app.tiller.desktop") { throw "still starts with Windows" }
     if (-not (Test-Path $beside)) { throw "a file outside its folder was removed" }
     Remove-Item $beside
   }
@@ -163,7 +164,7 @@ try {
 }
 finally {
   $env:PATH = $oldPath
-  Remove-ItemProperty $run -Name "app.tiller.desktop" -ErrorAction SilentlyContinue
+  Remove-ItemProperty $autostart -Name "app.tiller.desktop" -ErrorAction SilentlyContinue
   $rows | ConvertTo-Json | Set-Content $Report -Encoding UTF8
 }
 # The settings folder was made by this test; it stays for you to look at.

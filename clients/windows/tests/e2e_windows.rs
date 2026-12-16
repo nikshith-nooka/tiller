@@ -669,6 +669,7 @@ fn real_private_capture_stops_when_the_app_is_gone() {
         privacy::plan_capture(&scope, bounds, &b.capture.windows()).is_err(),
         "a plan after the app ended"
     );
+    println!("CHECKED");
 }
 
 #[test]
@@ -812,7 +813,9 @@ fn real_console_window_is_refused() {
     const TITLE: &str = "tiller-console-check";
     win::init().unwrap();
     let child = Command::new("cmd.exe")
-        .args(["/d", "/k", &format!("title {TITLE}")])
+        // Busy until it is killed: with /k it would end at once where the
+        // test itself has no input to read, as on a build server.
+        .args(["/d", "/c", &format!("title {TITLE}& for /l %i in (1,0,2) do @rem")])
         .creation_flags(CREATE_NEW_CONSOLE)
         .spawn()
         .unwrap();
@@ -929,14 +932,18 @@ fn real_delete_is_prevented_without_a_yes_and_done_with_one() {
             ))
             .unwrap();
         c.pump(Duration::from_secs(5)).unwrap();
-        let q = c
+        let told: Vec<serde_json::Value> = c
             .take_events()
             .into_iter()
-            .find_map(|e| match e {
-                Event::Json(v) if v["ev"] == "confirm" => Some(v),
+            .filter_map(|e| match e {
+                Event::Json(v) => Some(v),
                 _ => None,
             })
-            .expect("no question");
+            .collect();
+        let q = told
+            .iter()
+            .find(|v| v["ev"] == "confirm")
+            .unwrap_or_else(|| panic!("{id}: no question for {line:?} in {bounds:?}, but {told:?}"));
         assert!(q["summary"].as_str().unwrap().contains("Delete everything"), "{q}");
         assert!(
             fx.out.recv_timeout(Duration::from_secs(1)).is_err(),
