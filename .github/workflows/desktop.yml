@@ -1,0 +1,110 @@
+# The Tiller desktop app on real Windows: unit tests, the full chain, the app
+# itself, the native client against a fixture window, then both installers,
+# which are installed, started, upgraded and removed again. Nothing is
+# published. Two Windows versions: Server 2022 shares its base with later
+# Windows 10 and early Windows 11, Server 2025 with Windows 11 24H2. Neither is
+# a desktop edition of Windows, so this does not replace a test on one.
+name: Desktop
+
+on:
+  push:
+    # A new workflow has no "Run" button until it is on the default branch, so
+    # the working branch starts it by itself.
+    branches: [main, tiller]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_TOOLCHAIN: "1.98.1"
+  CARGO_TERM_COLOR: never
+
+jobs:
+  windows:
+    name: desktop-${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    defaults:
+      run:
+        # bash stops at the first command that fails; pwsh would only report
+        # the last one.
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6.5.0
+        with:
+          node-version: "24"
+      - name: Toolchains
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+          rustup target add x86_64-pc-windows-msvc
+          python -m pip install --disable-pip-version-check uv==0.11.26 -e ".[dev]"
+          echo "FREEFALL_PYTHON=$(python -c 'import sys; print(sys.executable)')" >> "$GITHUB_ENV"
+          echo "node $(node --version), $(cargo --version), $(python --version)"
+      - name: App packages (exact versions from the lock)
+        working-directory: desktop
+        run: npm ci
+      - name: Brain tests
+        run: python -m pytest -q -p no:cacheprovider
+      - name: Client lint and tests
+        run: |
+          cargo clippy --locked --manifest-path clients/Cargo.toml --workspace --all-targets -- -D warnings
+          cargo test --locked --manifest-path clients/Cargo.toml --workspace
+      - name: App type-check, unit, full-chain and hostile-model tests
+        working-directory: desktop
+        run: |
+          npm run typecheck
+          npm test
+      - name: The app itself, with a practice desktop
+        working-directory: desktop
+        env:
+          TILLER_FAKE: "1"
+        run: |
+          TILLER_SHOTS="$(pwd -W)/shots" npm run test:app
+      - name: Build both installers
+        if: ${{ !cancelled() }}
+        working-directory: desktop
+        run: npm run dist
+      # Installers, the real capture / UI Automation / mouse / key tests one by
+      # one, start time and idle load. Fails if one automated case does.
+      - name: Windows validation
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          ./desktop/validation/validate.ps1 -Auto -IdleMinutes 3
+          exit $LASTEXITCODE
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: |
+          node -e '
+            const file = "artifacts/windows-validation/test-results/results.json"
+            const run = JSON.parse(require("fs").readFileSync(file, "utf8").replace(/^\uFEFF/, ""))
+            console.log(`## ${run.metadata.windows}\n\n| Case | Result | Note |\n| --- | --- | --- |`)
+            for (const r of run.results) console.log(`| ${r.id} ${r.name} | ${r.status} | ${r.actual.replace(/[|\r\n]+/g, " ")} |`)
+          ' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: tiller-unsigned-${{ matrix.os }}
+          path: |
+            desktop/release/*.exe
+            desktop/release/SHA256SUMS.txt
+            desktop/shots
+            artifacts/windows-validation
+          if-no-files-found: error
