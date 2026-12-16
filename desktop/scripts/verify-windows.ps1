@@ -45,6 +45,13 @@ function Run($file, $arguments) {
   if ($p.ExitCode) { throw "$file ended with code $($p.ExitCode)" }
 }
 
+# Whatever stops this script also ends up in the report.
+trap {
+  Row "The check itself" "FAIL" "$($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"
+  $rows | ConvertTo-Json | Set-Content $Report -Encoding UTF8
+  exit 1
+}
+
 if ((Test-Path $data) -or (Entry)) { throw "Tiller or its settings are already here ($data). Use a clean test computer." }
 $Release = (Resolve-Path $Release).Path
 $setup = Get-ChildItem "$Release\Tiller-Setup-*.exe" | Select-Object -First 1

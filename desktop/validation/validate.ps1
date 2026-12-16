@@ -106,6 +106,7 @@ function Result($case, $status, $actual, $more = @{}) {
   foreach ($k in $more.Keys) { $row[$k] = $more[$k] }
   $results[$case.id] = [pscustomobject]$row
   Save
+  if ($Auto -and -not $case.auto) { return } # only noise in a run without a tester
   Write-Host ("{0,-11}{1,-18}{2}  {3}" -f $status, $case.id, $case.name, $actual)
 }
 function Todo($kind) {
@@ -119,7 +120,13 @@ if ($todo) {
   $log = "$Out\logs\installers_$(Stamp).log"
   Remove-Item $check -ErrorAction SilentlyContinue
   $script = "$PSScriptRoot\..\scripts\verify-windows.ps1"
+  # Started from PowerShell 7, Windows PowerShell would look for its own modules
+  # in the folders of 7 and fail. Without the variable it uses its own.
+  $modules = $env:PSModulePath
+  $env:PSModulePath = $null
   cmd /c "powershell -NoProfile -ExecutionPolicy Bypass -File `"$script`" -Release `"$Release`" -Report `"$check`" > `"$log`" 2>&1"
+  $env:PSModulePath = $modules
+  if ($Auto) { Get-Content $log | Where-Object { $_ -notmatch "^PASS" } | Select-Object -Last 40 | ForEach-Object { Write-Host "  installers | $_" } }
   $rows = @()
   if (Test-Path $check) { $rows = @(Get-Content $check -Raw -Encoding UTF8 | ConvertFrom-Json | ForEach-Object { $_ }) }
   foreach ($c in $todo) {
@@ -150,11 +157,13 @@ elseif ($todo) {
       cmd /c "cargo test --locked --manifest-path `"$repo\clients\Cargo.toml`" -p freefall-windows --test e2e_windows -- --exact $test --test-threads=1 --nocapture > `"$log`" 2>&1"
       # A name that matches no test also ends with 0.
       $ok = ($LASTEXITCODE -eq 0) -and (Select-String -Path $log -Pattern "test result: ok\. 1 passed" -Quiet)
-      $ran[$test] = @{ ok = $ok; log = (Relative $log); said = (@(Select-String -Path $log -Pattern "^(DISPLAYS|CONSOLE) " | ForEach-Object Line) -join "; ") }
+      $why = ""
+      if (-not $ok) { $why = (@(Select-String -Path $log -Pattern "panicked at|^error" -Context 0, 3 | Select-Object -First 3 | ForEach-Object { $_.Line; $_.Context.PostContext }) -join " / ") }
+      $ran[$test] = @{ ok = $ok; why = $why; log = (Relative $log); said = (@(Select-String -Path $log -Pattern "^(DISPLAYS|CONSOLE) " | ForEach-Object Line) -join "; ") }
     }
     $r = $ran[$test]
     if ($r.ok) { Result $c "PASS" "test $test passed. $($r.said)" @{ log = @($r.log) } }
-    else { Result $c "FAIL" "test $test did not pass" @{ log = @($r.log); errors = "see the log"; screenshot = @(Screenshot $c.id) } }
+    else { Result $c "FAIL" "test $test did not pass: $($r.why)" @{ log = @($r.log); errors = $r.why; screenshot = @(Screenshot $c.id) } }
   }
 }
 
