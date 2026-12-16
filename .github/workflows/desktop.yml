@@ -11,6 +11,7 @@ on:
     # A new workflow has no "Run" button until it is on the default branch, so
     # the working branch starts it by itself.
     branches: [main, tiller]
+    paths-ignore: ["docs/**", "**.md"]
   pull_request:
   workflow_dispatch:
 

@@ -159,7 +159,7 @@ elseif ($todo) {
       $ok = ($LASTEXITCODE -eq 0) -and (Select-String -Path $log -Pattern "test result: ok\. 1 passed" -Quiet)
       $why = ""
       if (-not $ok) { $why = (@(Select-String -Path $log -Pattern "panicked at|error: |exit code: 0x|^CHECKED" -Context 0, 3 | Select-Object -First 3 | ForEach-Object { $_.Line; $_.Context.PostContext }) -join " / ") }
-      $ran[$test] = @{ ok = $ok; why = $why; log = (Relative $log); said = (@(Select-String -Path $log -Pattern "^(DISPLAYS|CONSOLE) " | ForEach-Object Line) -join "; ") }
+      $ran[$test] = @{ ok = $ok; why = $why; log = (Relative $log); said = (@(Select-String -Path $log -Pattern "(DISPLAYS|CONSOLE) .*" | ForEach-Object { $_.Matches[0].Value }) -join "; ") }
     }
     $r = $ran[$test]
     if ($r.ok) { Result $c "PASS" "test $test passed. $($r.said)" @{ log = @($r.log) } }
@@ -182,7 +182,7 @@ $sampler = {
     foreach ($x in $p) { $cpu += $x.TotalProcessorTime.TotalSeconds; $memory += $x.WorkingSet64 / 1MB }
     $now = Get-Date
     if ($null -ne $last) {
-      [pscustomobject]@{ time = $now.ToString("o"); processes = $p.Count; cpuPercent = [math]::Round([math]::Max(0, $cpu - $last) / ($now - $at).TotalSeconds / $cores * 100, 2); memoryMB = [math]::Round($memory) }
+      [pscustomobject]@{ time = $now.ToString("o"); processes = $p.Count; cpuPercent = [math]::Round([math]::Max(0.0, [double]($cpu - $last)) / ($now - $at).TotalSeconds / $cores * 100, 2); memoryMB = [math]::Round($memory) }
     }
     $last = $cpu; $at = $now
     Start-Sleep $seconds
@@ -208,7 +208,7 @@ function Summary($rows) {
   $cpu = $rows | Measure-Object cpuPercent -Average -Maximum
   $first = ($rows | Select-Object -First 5 | Measure-Object memoryMB -Average).Average
   $last = ($rows | Select-Object -Last 5 | Measure-Object memoryMB -Average).Average
-  "CPU average {0:N1} %, highest {1:N1} %; memory {2:N0} MB at the start, {3:N0} MB at the end" -f $cpu.Average, $cpu.Maximum, $first, $last
+  "CPU average {0:N2} %, highest {1:N2} %; memory {2:N0} MB at the start, {3:N0} MB at the end" -f $cpu.Average, $cpu.Maximum, $first, $last
 }
 foreach ($c in @(Todo "perf")) {
   if (-not $App) { Result $c "NOT TESTED" "no Tiller.exe found; give it with -App"; continue }

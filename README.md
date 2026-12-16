@@ -2,7 +2,7 @@
 
 A voice and screen assistant for Windows that asks before it acts. You say or type what you want. Tiller looks at the app you chose, plans the steps, and asks you before anything risky, such as sending, deleting, paying or uploading.
 
-> **Not ready for use.** Tiller is still being tested on Windows. There is no signed installer. Try it only on a test computer. Current state: [release readiness](docs/WINDOWS_RELEASE_READINESS.md).
+> **Not ready for use.** Automated tests pass on Windows Server, but Windows 10 and 11 are still untested. There is no signed installer. Try it only on a test computer. Current state: [release readiness](docs/WINDOWS_RELEASE_READINESS.md).
 
 - **Four modes:** Dry run (default, touches nothing), Background, Drive and Guide
 - **Your own model:** OpenAI, Anthropic, Google Gemini, OpenRouter, or a model on your PC
