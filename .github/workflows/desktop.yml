@@ -60,35 +60,41 @@ jobs:
       - name: App packages (exact versions from the lock)
         working-directory: desktop
         run: npm ci
+      # Each step runs even if one before it failed, to learn as much as
+      # possible from one run. Any failure still fails the job.
       - name: Brain tests
-        run: python -m pytest -q -p no:cacheprovider
-      - name: Client lint and tests
-        run: |
-          cargo clippy --locked --manifest-path clients/Cargo.toml --workspace --all-targets -- -D warnings
-          cargo test --locked --manifest-path clients/Cargo.toml --workspace
-      - name: App type-check, unit, full-chain and hostile-model tests
+        if: ${{ !cancelled() }}
+        run: desktop/scripts/ci-run.sh "Brain tests" python -m pytest -q -p no:cacheprovider
+      - name: Client lint
+        if: ${{ !cancelled() }}
+        run: desktop/scripts/ci-run.sh "Client lint" cargo clippy --locked --manifest-path clients/Cargo.toml --workspace --all-targets -- -D warnings
+      - name: Client tests
+        if: ${{ !cancelled() }}
+        run: desktop/scripts/ci-run.sh "Client tests" cargo test --locked --no-fail-fast --manifest-path clients/Cargo.toml --workspace
+      - name: App type-check
+        if: ${{ !cancelled() }}
         working-directory: desktop
-        run: |
-          npm run typecheck
-          npm test
+        run: scripts/ci-run.sh "App type-check" npm run typecheck
+      - name: App unit, full-chain and hostile-model tests
+        if: ${{ !cancelled() }}
+        working-directory: desktop
+        run: scripts/ci-run.sh "App tests" npm test
       - name: The app itself, with a practice desktop
+        if: ${{ !cancelled() }}
         working-directory: desktop
         env:
           TILLER_FAKE: "1"
         run: |
-          TILLER_SHOTS="$(pwd -W)/shots" npm run test:app
+          TILLER_SHOTS="$(pwd -W)/shots" scripts/ci-run.sh "The app" npm run test:app
       - name: Build both installers
         if: ${{ !cancelled() }}
         working-directory: desktop
-        run: npm run dist
+        run: scripts/ci-run.sh "Installers" npm run dist
       # Installers, the real capture / UI Automation / mouse / key tests one by
       # one, start time and idle load. Fails if one automated case does.
       - name: Windows validation
         if: ${{ !cancelled() }}
-        shell: pwsh
-        run: |
-          ./desktop/validation/validate.ps1 -Auto -IdleMinutes 3
-          exit $LASTEXITCODE
+        run: desktop/scripts/ci-run.sh "Windows validation" pwsh -NoProfile -File desktop/validation/validate.ps1 -Auto -IdleMinutes 3
       - name: Summary
         if: ${{ !cancelled() }}
         run: |

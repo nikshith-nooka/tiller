@@ -44,7 +44,8 @@ if (sum !== SHA256) {
   rm(zip)
   throw new Error(`the Python archive has SHA-256 ${sum}, expected ${SHA256}`)
 }
-if (win) run('tar', ['-xf', zip, '-C', py])
+// Windows' own tar: the one of Git Bash comes first on some paths and reads no zip.
+if (win) run(join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-xf', zip, '-C', py])
 else run('unzip', ['-q', '-o', zip, '-d', py])
 const pth = readdirSync(py).filter((f) => /^python\d+\._pth$/.test(f))
 if (pth.length !== 1) throw new Error('expected one python*._pth file')
