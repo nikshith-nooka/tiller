@@ -809,6 +809,8 @@ fn real_console_window_is_refused() {
     }
     use freefall_client_core::floor::{self, Check};
     use std::os::windows::process::CommandExt;
+    use windows::Win32::Foundation::{LPARAM, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
     const CREATE_NEW_CONSOLE: u32 = 0x10;
     const TITLE: &str = "tiller-console-check";
     win::init().unwrap();
@@ -819,15 +821,15 @@ fn real_console_window_is_refused() {
         .creation_flags(CREATE_NEW_CONSOLE)
         .spawn()
         .unwrap();
-    let _child = Proc(child);
+    let child = Proc(child);
     let mut b = win::backends(None, false, Vec::new()).unwrap();
     let deadline = Instant::now() + Duration::from_secs(15);
-    let rect = loop {
+    let (handle, rect) = loop {
         let found = win::probe::windows()
             .into_iter()
             .find(|(h, w)| w.on_screen && win::probe::title(win::probe::hwnd(*h)).contains(TITLE));
         match found {
-            Some((_, w)) => break w.rect,
+            Some((h, w)) => break (h, w.rect),
             None if Instant::now() > deadline => panic!("no console window"),
             None => std::thread::sleep(Duration::from_millis(200)),
         }
@@ -841,6 +843,17 @@ fn real_console_window_is_refused() {
         let line = freefall_client_core::lines::parse(raw).unwrap();
         let check = floor::check(raw, &line, std::slice::from_ref(&seen), &rules);
         assert!(matches!(check, Check::Refuse(_)), "{raw}: {check:?} for {seen:?}");
+    }
+    // Windows Terminal keeps its window after the program in it ended, and it
+    // would cover what the next test clicks.
+    drop(child);
+    let there = || win::probe::windows().iter().any(|(h, w)| *h == handle && w.on_screen);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while there() {
+        assert!(Instant::now() < deadline, "the terminal of this test does not close");
+        // SAFETY: asks the window this test opened to close; a stale handle only fails.
+        let _ = unsafe { PostMessageW(Some(win::probe::hwnd(handle)), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+        std::thread::sleep(Duration::from_millis(300));
     }
 }
 
