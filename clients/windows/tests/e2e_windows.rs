@@ -907,9 +907,30 @@ fn real_delete_is_prevented_without_a_yes_and_done_with_one() {
     use freefall_client_core::safety::ConfirmPolicy;
     use freefall_client_core::session::Event;
     use freefall_client_core::transport::{Transport, mem_pair};
+    use windows::Win32::UI::WindowsAndMessaging::{HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos};
     win::init().unwrap();
     let fx = fixture();
     let target = bound(&fx);
+    // Above whatever else is open on this computer. A terminal lay over it on
+    // one build server, and the click was refused, rightly.
+    let own = win::probe::windows()
+        .into_iter()
+        .find(|(_, w)| w.owner == target)
+        .expect("the fixture's window")
+        .0;
+    // SAFETY: the window of the fixture this test started.
+    unsafe {
+        SetWindowPos(
+            win::probe::hwnd(own),
+            Some(HWND_TOPMOST),
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+        )
+    }
+    .unwrap();
     let mut b = win::backends(Some(target), false, Vec::new()).unwrap();
     let bounds = b.capture.display_bounds(1).unwrap();
     let (x, y) = middle_of(&mut b, target, "button", "Delete");
