@@ -159,7 +159,7 @@ mod tests {
             "\\\\host\\share\\x",
             "file:///c:/x",
             "http://example.com",
-            "https://user@evil.com",
+            "https://user@example.com",
             "https://",
             "javascript:alert(1)",
             "https://a.com/\" --x",
