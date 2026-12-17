@@ -76,6 +76,20 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: desktop
         run: scripts/ci-run.sh "App type-check" npm run typecheck
+      # The command for a Windows PC (docs/HANDOVER.md), with its shortest step:
+      # once as it is, and once with a mistake that it must find and show.
+      - name: The one-command check
+        if: ${{ !cancelled() }}
+        run: |
+          check() { env -u PSModulePath powershell.exe -NoProfile -ExecutionPolicy Bypass -File desktop/validation/check.ps1 -Only types -Out "$1"; }
+          check good
+          grep -q "App type-check | PASS" good/SUMMARY.md
+          echo 'export const mistake: number = "text"' > desktop/src/mistake.ts
+          if check bad; then echo "Error: the mistake was not noticed"; exit 1; fi
+          rm desktop/src/mistake.ts
+          cat bad/SUMMARY.md
+          grep -q "App type-check | FAIL" bad/SUMMARY.md && grep -q "mistake.ts.*TS2322" bad/SUMMARY.md
+          rm -r good bad
       - name: App unit, full-chain and hostile-model tests
         if: ${{ !cancelled() }}
         working-directory: desktop

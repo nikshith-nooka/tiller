@@ -1,6 +1,6 @@
 # Evidence from Windows
 
-**Nothing has been collected yet.** No Tiller test has run on Windows, so these folders are empty.
+**No evidence is stored here yet.** Tiller has run only on Windows Server in GitHub's workflow, which keeps its results as a download of each [run](https://github.com/nikshith-nooka/tiller/actions/workflows/desktop.yml). Nothing was collected on Windows 10 or 11.
 
 `desktop/validation/validate.ps1` fills them on a Windows test computer. It also writes `EVIDENCE_MANIFEST.csv` (test ID, file, type, size, SHA-256) and `SHA256SUMS.txt` here. How to run it: [WINDOWS_TEST_CASES.md](../../docs/WINDOWS_TEST_CASES.md).
 

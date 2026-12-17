@@ -8,6 +8,8 @@ A voice and screen assistant for Windows that asks before it acts. You say or ty
 - **Your own model:** OpenAI, Anthropic, Google Gemini, OpenRouter, or a model on your PC
 - **Stop at any time:** press Esc twice within a second
 
+**Continuing the work on a Windows PC? Start with the [handover](docs/HANDOVER.md).**
+
 [Install](docs/INSTALL.md) · [Build](docs/BUILD.md) · [Security design](docs/SECURITY_DESIGN.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md) · [Windows test cases](docs/WINDOWS_TEST_CASES.md)
 
 Tiller is built on [Freefall](https://github.com/walidboulanouar/freefall) 0.2.0 by the Freefall contributors, under the [MIT License](LICENSE). It is a separate project. The Windows app is in [desktop](desktop). Freefall's own README follows. Its downloads and links belong to Freefall, not to Tiller.

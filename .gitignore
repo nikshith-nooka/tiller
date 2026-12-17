@@ -5,6 +5,8 @@ __pycache__/
 .env.*
 !.env.example
 *.log
+# Can show a whole desktop: look through it before sharing anything.
+artifacts/windows-check/
 runs/
 .scratch/
 .tools/
