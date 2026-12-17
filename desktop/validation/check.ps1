@@ -94,6 +94,17 @@ function Step($name, $title, $folder, $command) {
   [pscustomobject]@{ name = $name; title = $title; ok = $ok; minutes = [math]::Round($clock.Elapsed.TotalMinutes, 1); lines = $lines; folder = $folder; command = $command }
 }
 
+$warnings = @(
+  "Use a TEST computer. The Windows cases install and remove Tiller, move the mouse and take pictures of the whole desktop.",
+  "Close private things first, and keep your hands off the mouse and keyboard during the Windows cases. Ctrl+C here stops the check.",
+  "The repository is public. Look through every picture and log before you share or commit it.",
+  "Type API keys only into Tiller or where check_provider.py asks. Never into a file, a command or a chat.",
+  "A pass here counts only for this computer's Windows. Tiller is not ready for release until Windows 10 and 11, the cases by hand and a real AI provider are done."
+)
+Write-Host "BEFORE YOU GO ON" -ForegroundColor Yellow
+$warnings | ForEach-Object { Write-Host "  - $_" -ForegroundColor Yellow }
+Write-Host ""
+
 # ---- run ----
 $setup = @()
 if (-not (Test-Path $venv)) { $setup += , @("python", "Set up Python", ".", "python -m venv .venv") }
@@ -113,6 +124,9 @@ $commit = "$(cmd /c "git -C `"$repo`" rev-parse --short HEAD 2>nul")"
 $changed = "$(cmd /c "git -C `"$repo`" status --porcelain 2>nul")"
 $failed = @($done | Where-Object { -not $_.ok })
 $md = @("# Windows check", "", "$($os.Caption) $($os.Version), commit $commit$(if ($changed) { ' with local changes' }), $(Get-Date -Format 'yyyy-MM-dd HH:mm')", "")
+$md += "## Warnings", ""
+$md += $warnings | ForEach-Object { "- $_" }
+$md += "", "## Steps", ""
 $md += "| Step | Result | Minutes | Log |", "| --- | --- | --- | --- |"
 foreach ($d in $done) { $md += "| $($d.title) | $(if ($d.ok) { 'PASS' } else { 'FAIL' }) | $($d.minutes) | $($d.name).log |" }
 foreach ($s in $steps) { if ($done.name -notcontains $s[0]) { $md += "| $($s[1]) | NOT RUN | | |" } }

@@ -83,7 +83,7 @@ jobs:
         run: |
           check() { env -u PSModulePath powershell.exe -NoProfile -ExecutionPolicy Bypass -File desktop/validation/check.ps1 -Only types -Out "$1"; }
           check good
-          grep -q "App type-check | PASS" good/SUMMARY.md
+          grep -q "App type-check | PASS" good/SUMMARY.md && grep -q "Use a TEST computer" good/SUMMARY.md
           echo 'export const mistake: number = "text"' > desktop/src/mistake.ts
           if check bad; then echo "Error: the mistake was not noticed"; exit 1; fi
           rm desktop/src/mistake.ts

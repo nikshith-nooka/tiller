@@ -2,6 +2,8 @@
 
 For whoever continues this work on Windows, with or without a coding assistant. Date: 17 December 2026, version 0.1.0, branch `tiller`.
 
+Short version to print or read on a phone: [SUMMARY.pdf](SUMMARY.pdf).
+
 **Tiller is not ready for release.** It passes its automated tests on Windows Server 2022 and 2025. It has never run on Windows 10 or 11, and that is the next job.
 
 ## 1. Where things stand
@@ -147,6 +149,6 @@ The pull request has its own branch, `windows-desktop-app`, in [nikshith-nooka/f
 
 ## 8. With a coding assistant
 
-Open the `tiller` folder in it and paste:
+Claude Code reads [CLAUDE.md](../CLAUDE.md) by itself when you open the `tiller` folder. It tells Claude to warn you before anything risky and to wait for your yes. Other assistants must be told to read it. Then paste:
 
-> Read docs/HANDOVER.md and follow its rules. Run desktop\validation\check.ps1 on this Windows test PC, read the SUMMARY.md it writes, and fix the failures one at a time at their cause. After each fix run the affected step again, and at the end the whole check. Do not weaken tests or safety checks. Tell me what still fails and what only I can test by hand.
+> Read CLAUDE.md and docs/HANDOVER.md and follow their rules. Give me the warnings first. After my yes, run desktop\validation\check.ps1 on this Windows test PC, read the SUMMARY.md it writes, and fix the failures one at a time at their cause. After each fix run the affected step again, and at the end the whole check. Do not weaken tests or safety checks. Tell me what still fails and what only I can test by hand.

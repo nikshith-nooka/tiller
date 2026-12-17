@@ -31,6 +31,7 @@ Also changed: the Windows prompt offers `open "Name"` for installed apps, and th
 
 - #1294 does the same for Linux (X11). Its `ui` mode and my `--host` mode overlap and should become one.
 - #1295, #1290, #1289 and #1268 may overlap with the Windows client changes here.
+- #1357 and #1591 also touch files changed here: `session.rs`, and the UI Automation code with its Windows tests. Whichever is merged second needs a small merge.
 
 ## How it was tested
 
