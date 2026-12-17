@@ -54,7 +54,7 @@ These use a practice desktop and stand-in AI models. The tests for the Windows p
 ### On Windows 10 and 11
 
 <!-- results:start -->
-117 cases, of which 32 are automated.
+117 cases, of which 33 are automated.
 
 |  | PASS | FAIL | BLOCKED | NOT TESTED |
 | --- | --- | --- | --- | --- |
@@ -120,7 +120,7 @@ These use a practice desktop and stand-in AI models. The tests for the Windows p
 | WIN-UIA-003 | Windows apps | by hand | BLOCKED — REQUIRES WINDOWS | BLOCKED — REQUIRES WINDOWS |
 | WIN-UIA-004 | Browser pages | by hand | BLOCKED — REQUIRES WINDOWS | BLOCKED — REQUIRES WINDOWS |
 | WIN-UIA-005 | Apps that describe little | by hand | BLOCKED — REQUIRES WINDOWS | BLOCKED — REQUIRES WINDOWS |
-| WIN-UIA-006 | App that hangs | by hand | BLOCKED — REQUIRES WINDOWS | BLOCKED — REQUIRES WINDOWS |
+| WIN-UIA-006 | App that hangs | automated | BLOCKED — REQUIRES WINDOWS | BLOCKED — REQUIRES WINDOWS |
 | WIN-UIA-007 | App closes during a request | by hand | BLOCKED — REQUIRES WINDOWS | BLOCKED — REQUIRES WINDOWS |
 | WIN-INPUT-001 | Click and type into the chosen app | automated | BLOCKED — REQUIRES WINDOWS | BLOCKED — REQUIRES WINDOWS |
 | WIN-INPUT-002 | Held keys, and never outside the app | automated | BLOCKED — REQUIRES WINDOWS | BLOCKED — REQUIRES WINDOWS |

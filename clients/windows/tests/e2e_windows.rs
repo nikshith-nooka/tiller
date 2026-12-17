@@ -988,3 +988,109 @@ fn real_delete_is_prevented_without_a_yes_and_done_with_one() {
         assert_eq!(heard.as_deref(), yes.then_some("deleted"));
     }
 }
+
+/// A program that really stops responding while the agent reads it and holds
+/// shift. Esc twice must still stop and let go within a second.
+#[test]
+fn real_hanging_app_does_not_delay_a_stop() {
+    if !enabled() {
+        return;
+    }
+    use freefall_client_core::offthread::NOT_ANSWERING;
+    use freefall_client_core::plan::PlannedEvent;
+    use freefall_client_core::safety::ConfirmPolicy;
+    use freefall_client_core::transport::{Transport, mem_pair};
+    use std::io::Write;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput,
+        VK_ESCAPE,
+    };
+    win::init().unwrap();
+    let mut fx = fixture();
+    let target = bound(&fx);
+    let mut b = win::backends(Some(target), false, Vec::new()).unwrap();
+    // SAFETY: reads key state only.
+    let shift_down = || unsafe { GetAsyncKeyState(0xA0) } < 0;
+    let monitor = win::monitor::Monitor::start().unwrap();
+    let (end, mut brain) = mem_pair();
+    let mut cfg = ClientConfig::new(CLIENT_NAME);
+    cfg.mode = Mode::Drive;
+    cfg.drive_consent = true;
+    cfg.confirm = ConfirmPolicy::Ask;
+    cfg.scope = CaptureScope::Private {
+        display: 1,
+        binding: target,
+        name: "freefall-fixture.exe".into(),
+    };
+    let hold = [PlannedEvent::KeyDown { key: "shift".into() }];
+    b.input.post(&hold, Mode::Drive, None).unwrap();
+    assert!(shift_down());
+    let hello = serde_json::json!({"type": "session.created", "session": "s_1", "ts": 1.0,
+        "data": {"session": "s_1", "brain": "freefall/0.2"}});
+    brain.send_text(hello.to_string()).unwrap();
+    let mut c = Client::new(cfg, end, b);
+    c.set_user_monitor(Box::new(move || monitor.drain()));
+    c.start(Duration::from_secs(5)).unwrap();
+    assert!(c.capture_once().unwrap());
+
+    writeln!(fx._proc.0.stdin.as_mut().unwrap(), "hang").unwrap();
+    assert_eq!(fx.out.recv_timeout(Duration::from_secs(5)).unwrap(), "hanging");
+    let hung = Instant::now();
+    // Its "Delete everything" button: never pressed without a yes.
+    let cmd = serde_json::json!({"type": "computer.commands", "session": "s_1", "ts": 1.0, "data": {"cmds":
+        [{"cmd_id": "c1", "line": "click 325 127", "frame_seq": 1, "mode": "drive"}]}});
+    brain.send_text(cmd.to_string()).unwrap();
+    let user = std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_millis(1500));
+        for flags in [
+            KEYBD_EVENT_FLAGS(0),
+            KEYEVENTF_KEYUP,
+            KEYBD_EVENT_FLAGS(0),
+            KEYEVENTF_KEYUP,
+        ] {
+            let key = INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: VK_ESCAPE,
+                        wScan: 0,
+                        dwFlags: flags,
+                        time: 0,
+                        dwExtraInfo: 0, // the user's, not the agent's
+                    },
+                },
+            };
+            // SAFETY: one initialized keyboard record.
+            unsafe { SendInput(&[key], size_of::<INPUT>() as i32) };
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        Instant::now()
+    });
+    // What the app's own loop does: messages, then a picture and the controls.
+    let mut longest = Duration::ZERO;
+    while !c.stopped() {
+        assert!(hung.elapsed() < Duration::from_secs(12), "no stop");
+        let step = Instant::now();
+        c.pump(Duration::from_millis(15)).unwrap();
+        let _ = c.capture_once();
+        longest = longest.max(step.elapsed());
+    }
+    let late = Instant::now().saturating_duration_since(user.join().unwrap());
+    eprintln!("HANG longest wait {longest:?}, stopped {late:?} after Esc twice");
+    assert!(late < Duration::from_secs(1), "{late:?}");
+    assert!(!shift_down(), "shift is still down");
+
+    // Windows itself calls it "not responding" after five seconds.
+    std::thread::sleep(Duration::from_secs(7).saturating_sub(hung.elapsed()));
+    let mut b = win::backends(Some(target), false, Vec::new()).unwrap();
+    let asked = Instant::now();
+    let tree = b.ax.tree(target, [0.0, 0.0, 440.0, 200.0], [440, 200]);
+    eprintln!("HANG tree {tree:?} in {:?}", asked.elapsed());
+    assert_eq!(tree.unwrap_err(), NOT_ANSWERING);
+    assert!(asked.elapsed() < Duration::from_secs(1));
+
+    // When it wakes up, nothing that was given up arrives.
+    assert_eq!(fx.out.recv_timeout(Duration::from_secs(20)).unwrap(), "awake");
+    assert!(fx.out.recv_timeout(Duration::from_secs(2)).is_err(), "it was touched");
+    drop(c);
+}
